@@ -6,7 +6,7 @@ Las texturas de suelo (albedo y normales GL de 1K) y el panorama de cielo conver
 - [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02)
 - [Kloofendal 48d Partly Cloudy Puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)
 
-Geometría del Tiger I, marcas, camuflaje, vegetación, relieve e instrumentación originales del proyecto. Three.js usa MIT y Rapier Apache-2.0.
+Geometría del Tiger I, marcas, camuflaje, relieve e instrumentación originales del proyecto. Three.js usa MIT y Rapier Apache-2.0.
 
 Las fuentes Barlow Condensed e IBM Plex Mono usan la licencia SIL OFL 1.1. En public se distribuyen las licencias de fuentes, Three.js y Rapier.
 
