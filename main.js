@@ -13,27 +13,46 @@ async function start(){
  const tank=tiger(sim);scene.add(tank.root)
  const env=await alps(scene,sim)
  const pad=controls(sim),stats=window.telemetry={frames:0,fps:0,ms:0,scale:1}
- let ratio=Math.min(devicePixelRatio,1.35,Math.sqrt(1650000/(innerWidth*innerHeight)))
+ const limit=()=>Math.min(devicePixelRatio,1.35,Math.sqrt(1650000/(innerWidth*innerHeight)))
+ let ratio=limit(),low=false,fast=0
+ const samples=[],touch=[],orientation=new T.Quaternion()
+ pad.sampleInput=t=>{if(!stats.inputTime)stats.inputTime=t}
+ const percentile=(a,q)=>a.length?a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*q)]:0
+ function profile(time,real){
+ if(!mark){mark=time;n=0;return}
+ n++;samples.push(real*1000)
+ if(time-mark<2000)return
+ const ms=(time-mark)/n
+ Object.assign(stats,{ms,fps:1000/ms,p95:percentile(samples,.95),input:percentile(touch,.5),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,...renderer.info.memory})
+ mark=time;n=0;samples.length=0
+ if(!pad.auto)return
+ fast=ms<18?fast+1:0
+ if(ms>38&&!low)low=true
+ else if(ms>38&&ratio>.6){ratio=Math.max(.6,ratio-.16);resize()}
+ else if(fast>=4){if(ratio<limit()){ratio=Math.min(limit(),ratio+.08);resize()}else low=false;fast=0}
+ }
  function resize(){
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight)
  stats.scale=ratio
  }
-pad.setRatio=value=>{ratio=value;resize();env.pines.castShadow=true;env.grassMesh.count=env.grassMesh.instanceMatrix.count}
- onresize=resize;resize()
+pad.setRatio=value=>{ratio=pad.auto?limit():value;low=value<=.65;resize()}
+ onresize=()=>{if(pad.auto)ratio=Math.min(ratio,limit());resize()};resize()
  for(let i=0;i<90;i++)sim.step(0,0,true)
  let previous=0,acc=0,mark=0,n=0,elapsed=0
  const position=new T.Vector3(),offset=new T.Vector3(),focus=new T.Vector3(),heading=new T.Vector3()
  function frame(time){
  const real=previous?(time-previous)*.001:0;previous=time
  const delta=Math.min(real,.1667)
- if(!pad.paused){
+ if(pad.paused){mark=0;samples.length=0;requestAnimationFrame(frame);return}
+ if(stats.inputTime){touch.push(performance.now()-stats.inputTime);if(touch.length>80)touch.shift();stats.inputTime=0}
+ {
  acc+=delta;elapsed+=delta
  while(acc>=dt){sim.step(pad.gas,pad.steer,pad.brake);acc-=dt}
  const b=sim.body
  position.lerpVectors(sim.prev,b.translation(),acc/dt)
  tank.root.position.copy(position)
- tank.root.quaternion.copy(sim.rot).slerp(new T.Quaternion().copy(b.rotation()),acc/dt)
+ tank.root.quaternion.copy(sim.rot).slerp(orientation.copy(b.rotation()),acc/dt)
  tank.update()
  heading.set(0,0,1).applyQuaternion(tank.root.quaternion)
  let yaw=Math.atan2(heading.x,heading.z)
@@ -42,20 +61,18 @@ pad.setRatio=value=>{ratio=value;resize();env.pines.castShadow=true;env.grassMes
  offset.set(Math.sin(angle),Math.tan(pad.pitch),Math.cos(angle)).multiplyScalar(pad.zoom)
  focus.copy(position);focus.y+=.86
  camera.position.copy(focus).add(offset)
- camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.68)
+ for(let j=2;j<=18;j++){
+ const fraction=j/18,limit=height(focus.x+offset.x*fraction,focus.z+offset.z*fraction)+.62
+ camera.position.y=Math.max(camera.position.y,focus.y+(limit-focus.y)/fraction)
+ }
+ env.update(position.x,position.z,low)
  camera.lookAt(focus)
  env.underTank.value.set(position.x,position.z,Math.cos(yaw),Math.sin(yaw));const {light}=env
  light.target.position.copy(position);light.position.copy(position).add(offset.set(19,31,-48))
  renderer.render(scene,camera)
- stats.frames++;n++
- if(!stats.load){stats.load=performance.now();document.querySelector('#loading').remove();mark=time}
- if(time-mark>=1800){
- const ms=(time-mark)/n
- Object.assign(stats,{ms,fps:1000/ms,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,...renderer.info.memory})
- mark=time;n=0
- if(pad.auto&&ms>38&&elapsed>2&&ratio>.6){ratio=Math.max(.6,ratio-.16);resize()}
- if(pad.auto&&ms>44&&elapsed>2&&ratio<=.61){env.pines.castShadow=false;env.grassMesh.count=Math.min(4400,env.grassMesh.count)}
- }
+ stats.frames++
+ if(!stats.load){stats.load=performance.now();document.querySelector('#loading').remove()}
+ profile(time,real)
  Object.assign(stats,{gas:pad.gas,pitch:pad.pitch,speed:sim.speed,gear:sim.gear,x:position.x,z:position.z,yaw,elapsed})
  pad.draw(stats,delta)
  }

@@ -4,7 +4,13 @@
   "description": "",
   "scripts": {
     "test": "node test.js",
-    "build": "vite build"
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview --port 4173 --strictPort",
+    "benchmark": "node bench.js",
+    "endurance": "node endurance.js",
+    "touch": "INPUT=1 node check.js",
+    "soak": "SOAK=1 node check.js"
   },
   "keywords": [],
   "author": "",

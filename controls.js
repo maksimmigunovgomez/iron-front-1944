@@ -40,7 +40,7 @@ export function controls(sim){
  <div id="performance" class="mono"></div>
  <div class="row"><button id="reset">Reiniciar</button><button id="cinema">Ocultar HUD</button><button id="resume">Continuar</button></div>
  </section></div>`)
- const p={angle:1.13,pitch:.102,zoom:11.9,gas:0,steer:0,brake:false,auto:true,paused:false,looking:false}
+ const p={angle:0.93,pitch:.145,zoom:11.9,gas:0,steer:0,brake:false,auto:true,paused:false,looking:false}
  const keys=new Set(),audio=engineAudio(),fingers=new Map()
  let x=0,y=0,u=0,v=0,gas=false,brake=false
  const update=()=>{
@@ -59,7 +59,7 @@ export function controls(sim){
  $('performance').textContent=summary;audio.update(sim,p.paused)
  }
  let summary='Recopilando datos…'
- window.addEventListener('pointerdown',audio.unlock,{passive:true})
+ window.addEventListener('pointerdown',()=>{if(!p.paused)p.sampleInput(performance.now());audio.unlock()},{passive:true})
  function hold(el,fn){
  el.onpointerdown=e=>{
  if(p.paused||[...fingers.values()].some(f=>f.el===el))return
@@ -91,7 +91,7 @@ export function controls(sim){
  $('more').onclick=()=>shift(1);$('less').onclick=()=>shift(-1)
  $('sound').onclick=()=>{$('sound').innerHTML=icon(audio.toggle()?'sound':'mute')}
  $('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false)
- $('reset').onclick=()=>{sim.reset();shift(0);p.angle=1.13;p.pitch=.102;p.zoom=11.9;pause(false)}
+ $('reset').onclick=()=>{sim.reset();shift(0);p.angle=0.93;p.pitch=.145;p.zoom=11.9;pause(false)}
  $('cinema').onclick=()=>{$('hud').hidden=true;$('show').hidden=false;pause(false)}
  $('show').onclick=()=>{$('hud').hidden=false;$('show').hidden=true}
  $('quality').onchange=e=>{p.auto=e.target.value==='auto';p.setRatio(p.auto?1:Number(e.target.value))}
@@ -122,14 +122,14 @@ export function controls(sim){
  }
  p.draw=(stats,delta)=>{
  update();audio.update(sim,false)
- p.angle-=u*delta*1.72;p.pitch=clamp(p.pitch+v*delta,-.11,1.1)
+ p.angle=Math.atan2(Math.sin(p.angle),Math.cos(p.angle))-u*delta*1.72;p.pitch=clamp(p.pitch+v*delta,-.11,1.1)
  const bearing=(-(stats.yaw+p.angle)*180/Math.PI%360+360)%360
  $('heading').textContent=String(Math.round(bearing)%360).padStart(3,'0')+'°'
  $('tape').style.transform='translateX('+(-bearing*4)+'px)'
  $('speed').textContent=Math.round(Math.abs(sim.speed)*3.6)
  $('rpm').textContent=Math.round(sim.rpm)+' RPM'
  Array.from($('rpmbar').children).forEach((el,i)=>el.classList.toggle('hot',i<sim.rpm/150))
- if(stats.fps)summary=stats.fps.toFixed(1)+' FPS · '+stats.ms.toFixed(1)+' ms · escala '+Math.round(stats.scale*100)+'% · carga '+(stats.load/1000).toFixed(1)+' s'
+ if(stats.fps)summary=stats.fps.toFixed(1)+' FPS · '+stats.ms.toFixed(1)+' ms · P95 '+stats.p95.toFixed(1)+' ms · escala '+Math.round(stats.scale*100)+'% · carga '+(stats.load/1000).toFixed(1)+' s'+(stats.input?' · entrada a simulación '+stats.input.toFixed(0)+' ms':'')
  }
  return p
 }

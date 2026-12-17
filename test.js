@@ -12,3 +12,21 @@ for(const type of ['road','grass','ice','mud','hill','down','trench','pivot','co
  assert.ok(type==='ice'?sim.speed>1:Math.abs(sim.speed)<.25)
  sim.world.free()
 }
+import {PlaneGeometry} from 'three'
+import {terrainIndices} from './lod.js'
+const ground=new PlaneGeometry(480,480,480,480)
+ground.rotateX(-Math.PI/2)
+const positions=ground.attributes.position
+for(let i=0;i<positions.count;i++)positions.setY(i,positions.getX(i)*.28+positions.getZ(i)*.31)
+const update=terrainIndices(ground,240)
+for(const reduced of [true,false]){
+ for(const center of [-238,0,77,229]){
+ const sample=update(center,center,reduced)
+ assert.ok(ground.drawRange.count<ground.index.count)
+ for(let x=-239;x<239;x+=.31){
+ const z=150*Math.sin(.07*x)
+ assert.ok(Math.abs(sample(x,z)-.28*x-.31*z)<.0001)
+ }
+ }
+}
+console.log('LOD · triangle interpolation OK')

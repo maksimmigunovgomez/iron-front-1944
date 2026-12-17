@@ -1,3 +1,4 @@
+import {nearby,terrainIndices} from './lod.js'
 import * as T from 'three'
 import {random,height,road,distance,clamp,surface,size} from './sim.js'
 const rand=random(324),{sin,cos,abs,min,max,PI}=Math
@@ -12,9 +13,9 @@ function fir(){
  branch(x+t*dx,y+t*dy,dx*len*(.3+rand()),(rand()-.34)*abs(dx)*.76,w*.56,depth-1)
  }
  }
- c.fillStyle='#473324';c.fillRect(188,63,8,961)
+ c.fillStyle='#392d23';c.fillRect(188,63,8,961)
  for(let i=0;i<320;i++){
- let t=i/320;branch(192,32+t*826,(rand()<.5?-1:1)*(19+114*t)*(.3+rand()*.72),-9+rand()*36*t,3,2)
+ let t=i/320;branch(192,38+t*795,(rand()<.5?-1:1)*(19+114*t)*(.3+rand()*.72),-9+rand()*36*t,3,2)
  }
  const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t
 }
@@ -41,7 +42,7 @@ export async function alps(scene,sim){
  position.setY(i,y);uv.setXY(i,x/6,z/6);colors.push(color.r,color.g,color.b)
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
- const mesh=new T.Mesh(geo,material);mesh.receiveShadow=true;scene.add(mesh)
+ const mesh=new T.Mesh(geo,material);mesh.receiveShadow=true;scene.add(mesh);return geo
  }
  const underTank={value:new T.Vector4()}
  const land=new T.MeshStandardMaterial({vertexColors:true,map:trail,normalMap:normal,normalScale:new T.Vector2(.65,.65)})
@@ -59,7 +60,7 @@ export async function alps(scene,sim){
  
  `).replace('#include <color_fragment>','').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.92,.17,vColor.b);').replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )','mix(texture2D(normalMap,vNormalMapUv),texture2D(grassNormal,vNormalMapUv*.72),blend)'))
  }
- grid(480,240,(x,z)=>{
+ const ground=grid(480,480,(x,z)=>{
  const d=distance(x,z),g=surface(x,z)
  return [height(x,z),new T.Color(clamp((d-3.1+sin(z*2)*.24)*1.24,0,1),(g==='mud'?.33:.87)+rand()*.18-.36*Math.exp(-((d-1.5)**2)/.4),g==='ice'?.86:0)]
  },land)
@@ -70,16 +71,16 @@ export async function alps(scene,sim){
  }
  const ridge=new T.MeshStandardMaterial({map:rock,normalMap:rockN,vertexColors:true,roughness:.92})
  ridge.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
- vec3 face=normalize(vNormal);
+ vec3 face=normalize(vNormal*.72 + normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*.28);
  float detail=texture2D(map,vMapUv*.28).g;
- float snow=smoothstep(.99,1.16,(vec4(face,0.)*viewMatrix).y+vColor.r*.38+detail*.39);
- snow*=smoothstep(.0,.17,vColor.r+.025);
- diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.6,.78,1.05),vec3(.7,.78,.85)*(.72+detail),snow);`).replace('#include <color_fragment>','')}
- grid(1400,210,(x,z)=>{
- let d=Math.hypot(x,z),f=0
+ float snow=smoothstep(.88,1.08,(vec4(face,0.)*viewMatrix).y+vColor.r*.65+detail*.39);
+ snow*=smoothstep(.0,.16,vColor.r+.018);
+ diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.6,.78,1.05),vec3(.7,.78,.85)*(.55+detail+diffuseColor.g*.85),snow);`).replace('#include <color_fragment>','')}
+ grid(1350,151,(x,z)=>{
+ let d=Math.max(abs(x),abs(z)),f=0
  for(let k=1;k<64;k*=2)f+=(1-abs(noise(x*k/142,z*k/142)*2-1))/k**.86
- let y=clamp((d-169)/220,0,1)*(18+f*62+32*cos(x*.021+z*.013))-29
- return [y,new T.Color(clamp((y-60)/120,0,1),1,1)]
+ let y=clamp((d-213)/173,0,1)*(28+f*69+39*cos(x*.021+z*.013))-25
+ return [y,new T.Color(clamp((y-58)/120,0,1),1,1)]
  },ridge)
  const o=new T.Object3D()
  function batch(geo,material,items,cast=false){
@@ -90,11 +91,20 @@ export async function alps(scene,sim){
  mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh
  }
  const trees=[],stones=[],posts=[],blades=[]
+ // Bake soft ambient occlusion into the field around static objects.
+ function shade(x,z,radius){
+ const colors=ground.attributes.color
+ for(let i=Math.ceil(x-radius);i<=x+radius;i++)for(let j=Math.ceil(z-radius);j<=z+radius;j++){
+ if(Math.abs(i)>240||Math.abs(j)>240)continue
+ const q=(j+240)*481+i+240
+ colors.setY(q,colors.getY(q)*(1-.68*max(0,1-Math.hypot(i-x,j-z)/radius)))
+ }
+ }
  for(let i=0;i<1470;i++){
  const x=(rand()-.5)*474,z=(rand()-.5)*474,h=5+rand()*12,y=height(x,z)
  if(distance(x,z)<9||Math.hypot(x,z)<17||noise(x/26,z/26)<.4)continue
- const tint=.69+rand()*.59
- for(let j=0;j<3;j++)trees.push([x,y+h*.425,z,h*.74,h,1,j*PI/3,new T.Color(tint,tint,tint)])
+ shade(x,z,h*.39);const tint=.72+rand()*.65
+ for(let j=0;j<3;j++)trees.push([x,y+h*.411,z,h*.74,h,1,j*PI/3,new T.Color(tint,tint,tint)])
  sim.obstacle(x,y+h*.26,z,.22,h*.37,.22)
  }
  const pineMat=new T.MeshLambertMaterial({map:fir(),alphaTest:.37,side:T.DoubleSide})
@@ -102,15 +112,15 @@ export async function alps(scene,sim){
  for(let i=0;i<880;i++){
  const x=(rand()-.5)*430,z=(rand()-.5)*430,w=.28+rand()**3*3
  if(distance(x,z)<5+w)continue
- stones.push([x,height(x,z)-.12,z,w,w*.71,w*.9,rand()*6,0xb4aea6])
+ shade(x,z,w*1.65);stones.push([x,height(x,z)-.12,z,w,w*.71,w*.9,rand()*6,0xb4aea6])
  if(w>1)sim.obstacle(x,height(x,z),z,w*.66,w*.46,w*.65)
  }
- batch(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({map:rock,flatShading:true}),stones,true)
+ const rocks=batch(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({map:rock,flatShading:true}),stones,true)
  for(let z=-216;z<220;z+=18)for(let s of [-1,1]){
  const x=road(z)+s*4.6,y=height(x,z)
  posts.push([x,y+.32,z,.17,1,.17,0,0xbfb8a4],[x,y+.64,z,.18,.193,.18,0,0x35312b])
  }
- batch(new T.BoxGeometry(),new T.MeshStandardMaterial(),posts,true)
+ const milestones=batch(new T.BoxGeometry(),new T.MeshStandardMaterial(),posts,true)
  const tuft=[],colors=[]
  for(let i=0;i<8;i++){
  const x=rand()-.5,z=rand()-.5,h=.14+rand()*.26
@@ -124,5 +134,16 @@ export async function alps(scene,sim){
  blades.push([x,height(x,z)-.084,z,1,.6+rand(),1,rand()*PI,0xffffff])
  }
  const grassMesh=batch(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),blades)
- return {light,pines,grassMesh,underTank}
+ const index=terrainIndices(ground,240),showGrass=nearby(grassMesh,()=>-.06),showRocks=nearby(rocks,()=>-.12)
+ const showPines=nearby(pines,h=>h*.427),showPosts=nearby(milestones,(_,i)=>i%2?.64:.32)
+ let prevX=Infinity,prevZ=Infinity,lastLow
+ function update(x,z,low){
+ if(lastLow===low&&Math.abs(prevX-x)<5&&Math.abs(prevZ-z)<5)return
+ prevX=x;prevZ=z;lastLow=low
+ const sample=index(x,z,low)
+ showGrass(x,z,low?23:46,sample);showRocks(x,z,low?78:160,sample)
+ showPines(x,z,Infinity,sample);showPosts(x,z,Infinity,sample)
+ pines.castShadow=!low
+ }
+ return {light,pines,grassMesh,underTank,update}
 }
