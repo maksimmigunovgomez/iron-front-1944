@@ -8,7 +8,7 @@ export const road=z=>18*sin(z*.036)-.65*z*Math.exp(-z*z/800)
 export const distance=(x,z)=>abs(x-road(z))
 export function height(x,z){
  const off=clamp((distance(x,z)-3.4)/9,0,1)
- return 3*sin(z*.041)+1.4*sin(.068*x+.026*z)+.13*sin(z*.49)+.03*cos(x*2)+off*(1.3*sin(x*.13)*cos(z*.1)+.14*sin(z*.8+x)+max(0,abs(x)-36)*(.32+.18*sin(z*.06)+.07*sin(x*.13+z*.09)))-1.05*Math.exp(-((z+49)**2)/3)*off
+ return (3*sin(z*.041)+1.4*sin(.068*x+.026*z)+.13*sin(z*.49)+.03*cos(x*2))*(1-Math.exp(-(x*x+z*z)/270))+off*(1.3*sin(x*.13)*cos(z*.1)+.14*sin(z*.8+x)+max(0,abs(x)-36)*(.14+.072*sin(z*.06)+.034*sin(x*.13+z*.09)))-1.05*Math.exp(-((z+49)**2)/3)*off
 }
 export function surface(x,z){return distance(x,z)<3.8?'road':z<-40&&z>-56?'mud':z>44&&z<76?'ice':'grass'}
 export const terrain={road:[.87,.022],grass:[.64,.045],mud:[.32,.11],ice:[.095,.012]}
@@ -55,9 +55,9 @@ export class Drive {
  const normal=clamp(compression*39-2.85*v.dot(n),0,44)
  const forward=f.clone().projectOnPlane(n).normalize(),right=forward.clone().cross(n)
  const speed=v.dot(forward)
- const drive=brake?-speed*6:(limit||abs(steer)>.01)?clamp((target-speed)*2.5,-(target<0?2.7:2.1),target>0?2.7:2.1):0
+ const drive=brake?-speed*22+9.81*forward.y:(limit||abs(steer)>.01)?clamp((target-speed)*2.5,-(target<0?2.7:2.1),target>0?2.7:2.1):0
  const fx=clamp(drive-Math.tanh(speed*3)*drag*9.81,-grip*normal,grip*normal)
- const side=clamp(-v.dot(right)*3.2,-grip*normal,grip*normal)*(1-.88*abs(this.turn))
+ const side=clamp(brake?-v.dot(right)*17+9.81*right.y:-v.dot(right)*3.2,-grip*normal,grip*normal)*(1-.88*abs(this.turn))
  const force=n.multiplyScalar(normal).addScaledVector(forward,fx).addScaledVector(right,side)
  impulses.push([force.multiplyScalar(mass*dt/16),contact])
  

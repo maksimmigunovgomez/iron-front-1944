@@ -2,31 +2,32 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {random,clamp} from './sim.js'
-const pi=Math.PI, rand=random(214), paint=0xd2c295,edge=0x938569,iron=0x544d42,black=0x292823,steel=0x918a7e
+const pi=Math.PI, rand=random(214), paint=0xb4ac8e,edge=0x81775e,iron=0x544d42,black=0x292823,steel=0x918a7e
 function canvas(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
 }
 function patina(){
  return canvas(1024,1024,c=>{
  c.fillStyle='#eee8db';c.fillRect(0,0,1024,1024)
- for(let i=0;i<14;i++){
+ for(let i=0;i<9;i++){
  const x=rand()*1024,y=rand()*1024
- c.strokeStyle=i%2?'#73654f':'#747957';c.lineWidth=28+rand()*65;c.lineCap='round'
+ c.strokeStyle=i%2?'#896e54':'#747852';c.lineWidth=28+rand()*65;c.lineCap='round'
  for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
  c.beginPath();c.moveTo(x+1024*u,y+1024*v);c.bezierCurveTo(x-180+1024*u,y+1024*v,x+30+1024*u,y+190+1024*v,x-130+1024*u,y+290+1024*v);c.stroke()}
  }
- c.filter='blur(9px)';c.drawImage(c.canvas,0,0);c.filter='none'
+ 
+ c.lineWidth=1;for(let i=0;i<550;i++){c.fillStyle=rand()<.5?'#18120d0d':'#fff4c009';c.beginPath();c.arc(rand()*1024,rand()*1024,rand()*60,0,pi*2);c.fill()}
  for(let i=0;i<45000;i++){
  c.fillStyle=rand()<.52?'#251d1320':'#fffde31c';c.fillRect(rand()*1024,rand()*1024,rand()*5,rand()*5)
  }
- for(let i=0;i<2700;i++){
+ c.lineWidth=1.35;for(let i=0;i<2700;i++){
  c.strokeStyle=rand()<.65?'#251d1370':'#fffde37a';const x=rand()*1024,y=rand()*1024;c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*9,y+rand()**5*40);c.stroke()
  }
  })
 }
 export function tiger(drive){
- const root=new T.Group(),turret=new T.Group();root.add(turret);turret.position.set(0,.69,-.23)
- const map=patina(),mat=new T.MeshStandardMaterial({map,vertexColors:true,metalness:.22,roughness:.72,bumpMap:map,bumpScale:.006})
+ const root=new T.Group(),turret=new T.Group();root.add(turret);turret.rotation.y=-.46;turret.position.set(0,.69,-.23)
+ const map=patina(),mat=new T.MeshStandardMaterial({map,vertexColors:true,metalness:.19,roughness:.67,bumpMap:map,bumpScale:.0015})
  let parts=[]
  function put(g,col,x,y,z,rx=0,ry=0,rz=0){
  if(g.index)g=g.toNonIndexed()
@@ -34,7 +35,7 @@ export function tiger(drive){
  const p=g.attributes.position,n=g.attributes.normal,a=[],uv=[]
  for(let i=0;i<p.count;i++){
  let X=p.getX(i),Y=p.getY(i),Z=p.getZ(i)
- const c=new T.Color(col).multiplyScalar(.92+.08*Math.sin(13*Y+.4*Z))
+ const c=new T.Color(col).multiplyScalar((.91+.08*Math.sin(13*Y+.4*Z))*(.54+.46*clamp((Y+.3)*1.6,0,1)))
  a.push(c.r,c.g,c.b)
  uv.push((Math.abs(n.getX(i))>.6?Z:X)/3.7,(Math.abs(n.getY(i))>.65?Z:Y)/3.7)
  }
@@ -86,6 +87,20 @@ export function tiger(drive){
  tube(-.83,.41,-3.16,.19,.21,edge,'z')
  tube(-.83,.41,-3.44,.038,.44,iron,'z')
  tube(1.43,1.84,1.57,.013,2.45,black,'y',7)
+ for(let s of [-1,1]){
+ for(let i=0;i<8;i++){
+ const z=i*.68-2.36
+ tube(s*1.783,.505,z,.024,.021,iron,'x',6)
+ box(s*1.787,.328,z,.023,.03,.64,edge)
+ }
+ // Hull lifting eyes, tool brackets and tow cable.
+ for(let z of [-2.32,2.38]){
+ put(new T.TorusGeometry(.09,.022,6,12),iron,s*1.442,.667,z)
+ box(s*1.53,.702,z,.32,.053,.08,steel)
+ }
+ tube(s*1.64,.717,.11,.029,4.87,iron,'z',8)
+ for(let z of [-1.6,0,1.55])box(s*1.64,.725,z,.13,.076,.073,edge)
+ }
  finish(root)
  const outline=[[-.88,-1.21],[.88,-1.21],[1.04,-.66]]
  for(let j=0;j<=32;j++)outline.push([1.055*Math.cos(j*pi/32),.15+1.12*Math.sin(j*pi/32)])
@@ -124,10 +139,10 @@ export function tiger(drive){
  m.position.set(s*1.069,.608,-.425);m.rotation.y=s*pi/2;turret.add(m)
  }
  for(let s of [-1,1]){
- tube(s*.16,0,0,.385,.118,black,'x')
- tube(s*.16,0,0,.352,.15,edge,'x')
- tube(s*.16,0,0,.289,.173,iron,'x')
- tube(s*.16,0,0,.246,.184,edge,'x')
+ tube(s*.16,0,0,.385,.118,black,'x',18)
+ tube(s*.16,0,0,.352,.15,edge,'x',18)
+ tube(s*.16,0,0,.289,.173,iron,'x',18)
+ tube(s*.16,0,0,.246,.184,edge,'x',16)
  tube(s*.16,0,0,.119,.242,steel,'x',12)
  for(let i=0;i<8;i++)tube(s*.258,.186*Math.sin(i*pi/4),.186*Math.cos(i*pi/4),.025,.03,iron,'x',6)
  }
