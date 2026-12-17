@@ -1,15 +1,13 @@
 {
   "name": "iron-front-1944",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "test": "node test.js",
     "build": "vite build"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "type": "module",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
